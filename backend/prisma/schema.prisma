@@ -9,61 +9,373 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// ========================================
+// CORE DOMAIN MODELS
+// ========================================
+
 // Location represents a physical point (depot, customer site, etc.)
 model Location {
-  id       Int      @id @default(autoincrement())
-  name     String
-  lat      Float
-  lon      Float
-  metaJson Json?    @default("{}")
-  tasks    Task[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id            Int           @id @default(autoincrement())
+  name          String
+  address       String?
+  lat           Float
+  lon           Float
+  locationType  LocationType  @default(CUSTOMER)
+  serviceAreaId Int?
+  serviceArea   ServiceArea?  @relation(fields: [serviceAreaId], references: [id])
+  metaJson      Json?         @default("{}")
+  tasks         Task[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
 
   @@index([lat, lon])
+  @@index([serviceAreaId])
+  @@index([locationType])
+}
+
+enum LocationType {
+  DEPOT
+  CUSTOMER
+  WAREHOUSE
+  SERVICE_CENTER
 }
 
 // Vehicle represents a delivery/service vehicle with capacity
 model Vehicle {
-  id       Int      @id @default(autoincrement())
-  name     String
-  capacity Float
-  metaJson Json?    @default("{}")
+  id               Int                @id @default(autoincrement())
+  name             String
+  licensePlate     String?
+  vehicleType      VehicleType        @default(VAN)
+  capacity         Float
+  costPerKm        Float?
+  costPerHour      Float?
+  availableFrom    DateTime?
+  availableTo      DateTime?
+  homeDepotId      Int?
+  metaJson         Json?              @default("{}")
+  driverAssignments DriverAssignment[]
+  routeExecutions  RouteExecution[]
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  @@index([vehicleType])
+  @@index([homeDepotId])
+}
+
+enum VehicleType {
+  CAR
+  VAN
+  TRUCK
+  MOTORCYCLE
+  BICYCLE
+}
+
+// Driver/Operator who performs routes
+model Driver {
+  id            Int                @id @default(autoincrement())
+  name          String
+  email         String?            @unique
+  phone         String?
+  licenseNumber String?
+  skillsJson    Json?              @default("[]") // Array of skills
+  maxHoursPerDay Float?            @default(8)
+  isActive      Boolean            @default(true)
+  metaJson      Json?              @default("{}")
+  assignments   DriverAssignment[]
+  routeExecutions RouteExecution[]
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  @@index([isActive])
+  @@index([email])
+}
+
+// Assignment of driver to vehicle
+model DriverAssignment {
+  id        Int      @id @default(autoincrement())
+  driverId  Int
+  driver    Driver   @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  vehicleId Int
+  vehicle   Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  startDate DateTime
+  endDate   DateTime?
+  isPrimary Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([driverId])
+  @@index([vehicleId])
+  @@index([startDate, endDate])
 }
 
 // Task represents a delivery or service job at a location
 model Task {
-  id             Int      @id @default(autoincrement())
-  locationId     Int
-  location       Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
-  demand         Float
-  timeWindowJson Json?    @default("{}")  // {start: "09:00", end: "17:00"}
-  metaJson       Json?    @default("{}")
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id              Int              @id @default(autoincrement())
+  locationId      Int
+  location        Location         @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  taskType        TaskType         @default(DELIVERY)
+  demand          Float
+  serviceDuration Int?             // Minutes
+  priority        TaskPriority     @default(NORMAL)
+  status          TaskStatus       @default(PENDING)
+  timeWindowJson  Json?            @default("{}") // {start: "09:00", end: "17:00"}
+  requiredSkills  Json?            @default("[]") // Array of required skills
+  metaJson        Json?            @default("{}")
+  routeExecutionStops RouteExecutionStop[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
 
   @@index([locationId])
+  @@index([status])
+  @@index([priority])
+  @@index([taskType])
 }
+
+enum TaskType {
+  DELIVERY
+  PICKUP
+  SERVICE
+  VISIT
+}
+
+enum TaskPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum TaskStatus {
+  PENDING
+  ASSIGNED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  FAILED
+}
+
+// Service area for territorial management
+model ServiceArea {
+  id          Int        @id @default(autoincrement())
+  name        String
+  description String?
+  boundaryJson Json?     @default("{}") // GeoJSON polygon
+  isActive    Boolean    @default(true)
+  metaJson    Json?      @default("{}")
+  locations   Location[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([isActive])
+}
+
+// ========================================
+// ROUTING & OPTIMIZATION MODELS
+// ========================================
 
 // RoutePlan stores the input parameters for a routing problem
 model RoutePlan {
-  id         Int             @id @default(autoincrement())
-  name       String
-  paramsJson Json            // {vehicleIds: [], taskIds: [], depotLocationId: number}
-  createdAt  DateTime        @default(now())
-  solutions  RouteSolution[]
+  id          Int                @id @default(autoincrement())
+  name        String
+  description String?
+  templateId  Int?
+  template    RouteTemplate?     @relation(fields: [templateId], references: [id])
+  paramsJson  Json               // {vehicleIds, taskIds, depotLocationId, constraints}
+  status      PlanStatus         @default(DRAFT)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  solutions   RouteSolution[]
+  optimizationJobs OptimizationJob[]
+
+  @@index([status])
+  @@index([templateId])
+}
+
+enum PlanStatus {
+  DRAFT
+  READY
+  OPTIMIZING
+  COMPLETED
+  ARCHIVED
 }
 
 // RouteSolution stores the solver output for a plan
 model RouteSolution {
-  id          Int       @id @default(autoincrement())
-  planId      Int
-  plan        RoutePlan @relation(fields: [planId], references: [id], onDelete: Cascade)
-  solutionJson Json     // {routes: [{vehicleId, stops: [{taskId, arrivalTime}]}]}
-  metricsJson  Json?    @default("{}")  // {totalDistance, totalTime, vehiclesUsed}
-  createdAt    DateTime @default(now())
+  id             Int              @id @default(autoincrement())
+  planId         Int
+  plan           RoutePlan        @relation(fields: [planId], references: [id], onDelete: Cascade)
+  algorithmUsed  String?          // e.g., "nearest-neighbor", "clarke-wright"
+  solutionJson   Json             // {routes: [{vehicleId, stops: [{taskId, arrivalTime}]}]}
+  metricsJson    Json?            @default("{}")
+  score          Float?           // Overall solution quality score
+  isSelected     Boolean          @default(false)
+  routeExecutions RouteExecution[]
+  createdAt      DateTime         @default(now())
 
   @@index([planId])
+  @@index([isSelected])
+}
+
+// Async optimization job tracking
+model OptimizationJob {
+  id          Int            @id @default(autoincrement())
+  planId      Int
+  plan        RoutePlan      @relation(fields: [planId], references: [id], onDelete: Cascade)
+  status      JobStatus      @default(PENDING)
+  algorithm   String?
+  priority    Int            @default(0)
+  startedAt   DateTime?
+  completedAt DateTime?
+  errorMsg    String?
+  resultJson  Json?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([planId])
+  @@index([status])
+  @@index([priority])
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+// Reusable route templates for recurring scenarios
+model RouteTemplate {
+  id          Int         @id @default(autoincrement())
+  name        String
+  description String?
+  category    String?     // e.g., "daily-delivery", "weekly-service"
+  templateJson Json       // Pattern/config for generating routes
+  isActive    Boolean     @default(true)
+  metaJson    Json?       @default("{}")
+  routePlans  RoutePlan[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([isActive])
+  @@index([category])
+}
+
+// ========================================
+// EXECUTION & TRACKING MODELS
+// ========================================
+
+// Track actual route execution vs. planned
+model RouteExecution {
+  id            Int                  @id @default(autoincrement())
+  solutionId    Int
+  solution      RouteSolution        @relation(fields: [solutionId], references: [id], onDelete: Cascade)
+  vehicleId     Int
+  vehicle       Vehicle              @relation(fields: [vehicleId], references: [id])
+  driverId      Int?
+  driver        Driver?              @relation(fields: [driverId], references: [id])
+  plannedStart  DateTime
+  plannedEnd    DateTime
+  actualStart   DateTime?
+  actualEnd     DateTime?
+  status        ExecutionStatus      @default(PLANNED)
+  deviationNotes String?
+  metricsJson   Json?                @default("{}")
+  stops         RouteExecutionStop[]
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  @@index([solutionId])
+  @@index([vehicleId])
+  @@index([driverId])
+  @@index([status])
+}
+
+enum ExecutionStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+  DELAYED
+  CANCELLED
+}
+
+// Individual stop within a route execution
+model RouteExecutionStop {
+  id               Int            @id @default(autoincrement())
+  routeExecutionId Int
+  routeExecution   RouteExecution @relation(fields: [routeExecutionId], references: [id], onDelete: Cascade)
+  taskId           Int
+  task             Task           @relation(fields: [taskId], references: [id])
+  sequenceOrder    Int
+  plannedArrival   DateTime?
+  actualArrival    DateTime?
+  plannedDeparture DateTime?
+  actualDeparture  DateTime?
+  status           StopStatus     @default(PENDING)
+  notes            String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@index([routeExecutionId])
+  @@index([taskId])
+  @@index([status])
+}
+
+enum StopStatus {
+  PENDING
+  ARRIVED
+  IN_SERVICE
+  COMPLETED
+  SKIPPED
+  FAILED
+}
+
+// ========================================
+// CONFIGURATION & CONSTRAINTS
+// ========================================
+
+// Flexible constraint modeling
+model RouteConstraint {
+  id            Int      @id @default(autoincrement())
+  name          String
+  description   String?
+  constraintType ConstraintType
+  isHard        Boolean  @default(true) // Hard vs soft constraint
+  configJson    Json     // Constraint-specific configuration
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([constraintType])
+  @@index([isActive])
+}
+
+enum ConstraintType {
+  TIME_WINDOW
+  CAPACITY
+  SKILL_MATCH
+  VEHICLE_COMPATIBILITY
+  TERRITORY
+  MAX_DISTANCE
+  MAX_DURATION
+  BREAK_TIME
+}
+
+// Cost profiles for optimization
+model CostProfile {
+  id              Int      @id @default(autoincrement())
+  name            String
+  description     String?
+  fuelCostPerKm   Float?
+  laborCostPerHour Float?
+  vehicleCostPerHour Float?
+  overtimeCostPerHour Float?
+  latePenalty     Float?
+  unassignedPenalty Float?
+  configJson      Json?    @default("{}")
+  isDefault       Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([isDefault])
 }

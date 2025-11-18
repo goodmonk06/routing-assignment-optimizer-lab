@@ -11,9 +11,23 @@
     "dev": "concurrently \"npm run dev -w backend\" \"npm run dev -w frontend\"",
     "build": "npm run build -w backend && npm run build -w frontend",
     "start": "concurrently \"npm run start -w backend\" \"npm run start -w frontend\"",
+    "test": "npm run test -w backend",
+    "test:watch": "npm run test:watch -w backend",
+    "test:coverage": "npm run test:coverage -w backend",
+    "lint": "npm run lint -w backend",
+    "lint:fix": "npm run lint:fix -w backend",
+    "format": "npm run format -w backend",
+    "typecheck": "npm run typecheck -w backend",
+    "db:migrate": "npm run db:migrate -w backend",
+    "db:push": "npm run db:push -w backend",
     "db:setup": "npm run db:setup -w backend",
     "db:seed": "npm run db:seed -w backend",
-    "db:reset": "npm run db:reset -w backend"
+    "db:reset": "npm run db:reset -w backend",
+    "db:studio": "npm run db:studio -w backend",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "docker:build": "docker compose build",
+    "docker:logs": "docker compose logs -f"
   },
   "devDependencies": {
     "concurrently": "^8.2.2"

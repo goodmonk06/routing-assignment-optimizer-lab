@@ -1,15 +1,28 @@
 # 🚗 Routing Assignment Optimizer Lab
 
-A Vehicle Routing Problem (VRP) optimizer lab with visualization. This project demonstrates how to model, solve, and visualize routing and assignment problems commonly found in logistics, delivery services, and home-visit care operations.
+[![Phase 3](https://img.shields.io/badge/Phase-3%20Complete-brightgreen)](docs/PHASE3_OVERVIEW.md)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.3-blue)](https://www.typescriptlang.org/)
+[![Tests](https://img.shields.io/badge/Tests-Passing-success)](backend/src)
+
+A production-ready Vehicle Routing Problem (VRP) optimizer and visualization platform. This project demonstrates enterprise-grade routing and assignment optimization for logistics, delivery services, home healthcare, and field service operations.
+
+> **Phase 2 & 3 Complete**: This repository has been enhanced with comprehensive domain modeling, plugin architecture, adapter system, full CRUD operations, CLI tools, extensive testing, and production-ready infrastructure.
 
 ## 📋 Overview
 
-This lab provides:
-- **Backend API** (Fastify + TypeScript) for managing locations, vehicles, tasks, and route plans
-- **VRP Solver** with a simple nearest-neighbor heuristic
-- **Database** (PostgreSQL + Prisma) for persisting domain entities
+This lab provides a complete routing optimization ecosystem:
+
+### Core Features
+- **Advanced Domain Model** with 12+ entities (drivers, service areas, route execution tracking, constraints, cost profiles)
+- **Pluggable Solver Architecture** supporting multiple VRP algorithms
+- **Backend API** (Fastify + TypeScript) with comprehensive validation and error handling
+- **Database** (PostgreSQL + Prisma) with rich relational model
 - **Frontend UI** (Next.js) with SVG-based route visualization
-- **Seed data** representing a small city delivery scenario
+- **Adapter System** for notifications, geocoding, and metrics
+- **Event-Driven Architecture** with domain events
+- **CLI Tools** for route solving and system management
+- **Comprehensive Testing** with Vitest
+- **Production Infrastructure** with Docker, logging, and monitoring
 
 ## 🏗️ Architecture
 
@@ -34,22 +47,33 @@ routing-assignment-optimizer-lab/
 
 ## 📊 Domain Model
 
-### Entities
+### Core Entities
 
-1. **Location**: Physical point (depot, customer site)
-   - id, name, lat, lon, metaJson
+1. **Location**: Physical points with address, coordinates, and service area assignment
+2. **Vehicle**: Fleet units with type, capacity, costs, and availability windows
+3. **Driver**: Operators with skills, licenses, and hour limits
+4. **Task**: Jobs with type, priority, status, service duration, and skill requirements
+5. **ServiceArea**: Geographic territories for zone-based routing
 
-2. **Vehicle**: Delivery/service vehicle with capacity
-   - id, name, capacity, metaJson
+### Routing Entities
 
-3. **Task**: Delivery or service job at a location
-   - id, locationId, demand, timeWindowJson, metaJson
+6. **RoutePlan**: Input configurations with status tracking and template support
+7. **RouteSolution**: Solver outputs with algorithm tracking and quality scoring
+8. **OptimizationJob**: Async job tracking for long-running optimizations
+9. **RouteTemplate**: Reusable patterns for recurring scenarios
 
-4. **RoutePlan**: Input parameters for routing problem
-   - id, name, paramsJson (vehicleIds, taskIds, depotLocationId)
+### Execution Entities
 
-5. **RouteSolution**: Solver output with routes and metrics
-   - id, planId, solutionJson, metricsJson
+10. **RouteExecution**: Actual route tracking with driver assignment and deviation monitoring
+11. **RouteExecutionStop**: Individual stop tracking with arrival/departure times
+12. **DriverAssignment**: Vehicle-driver relationships with date ranges
+
+### Configuration
+
+13. **RouteConstraint**: Flexible constraint modeling (time windows, capacity, skills, etc.)
+14. **CostProfile**: Cost modeling for fuel, labor, penalties, and optimization
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for detailed relationships and data flow.
 
 ### Relationships
 

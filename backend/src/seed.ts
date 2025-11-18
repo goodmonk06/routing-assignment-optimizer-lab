@@ -1,32 +1,77 @@
 /**
- * Seed database with sample data
+ * Comprehensive seed script for routing optimizer
  *
- * Scenario: Small city with a depot and 10 delivery tasks
- * Simulates a delivery service or home-visit care routing problem
+ * Creates realistic data for multiple scenarios:
+ * - Delivery service routing
+ * - Home healthcare scheduling
+ * - Field service management
  */
 
 import prisma from './db';
 
 async function main() {
-  console.log('🌱 Seeding database...\n');
+  console.log('🌱 Seeding database with comprehensive data...\n');
 
-  // Clear existing data
+  // Clear existing data in dependency order
+  console.log('Clearing existing data...');
+  await prisma.routeExecutionStop.deleteMany();
+  await prisma.routeExecution.deleteMany();
   await prisma.routeSolution.deleteMany();
+  await prisma.optimizationJob.deleteMany();
   await prisma.routePlan.deleteMany();
   await prisma.task.deleteMany();
+  await prisma.driverAssignment.deleteMany();
+  await prisma.driver.deleteMany();
   await prisma.vehicle.deleteMany();
   await prisma.location.deleteMany();
+  await prisma.serviceArea.deleteMany();
+  await prisma.routeTemplate.deleteMany();
+  await prisma.routeConstraint.deleteMany();
+  await prisma.costProfile.deleteMany();
 
-  console.log('✓ Cleared existing data');
+  console.log('✓ Cleared existing data\n');
 
-  // Create locations (depot + customer sites)
-  // Using coordinates roughly around a small city center (abstract coordinates)
+  // ========================================
+  // 1. SERVICE AREAS
+  // ========================================
+  console.log('Creating service areas...');
+  const northArea = await prisma.serviceArea.create({
+    data: {
+      name: 'North District',
+      description: 'Northern residential and commercial area',
+      isActive: true,
+    },
+  });
+
+  const southArea = await prisma.serviceArea.create({
+    data: {
+      name: 'South District',
+      description: 'Southern industrial and residential area',
+      isActive: true,
+    },
+  });
+
+  const eastArea = await prisma.serviceArea.create({
+    data: {
+      name: 'East District',
+      description: 'Eastern commercial district',
+      isActive: true,
+    },
+  });
+
+  console.log(`✓ Created ${3} service areas\n`);
+
+  // ========================================
+  // 2. LOCATIONS
+  // ========================================
+  console.log('Creating locations...');
   const depot = await prisma.location.create({
     data: {
       name: 'Central Depot',
+      address: '123 Main Street, Central District',
       lat: 35.6812,
       lon: 139.7671,
-      metaJson: { type: 'depot', address: '123 Main St' },
+      locationType: 'DEPOT',
     },
   });
 

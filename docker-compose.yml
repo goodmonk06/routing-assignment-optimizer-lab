@@ -17,6 +17,46 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+    networks:
+      - routing-network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: routing-optimizer-backend
+    environment:
+      DATABASE_URL: postgresql://routing:routing123@postgres:5432/routing_optimizer
+      BACKEND_PORT: 3001
+      BACKEND_HOST: 0.0.0.0
+      NODE_ENV: production
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - routing-network
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: routing-optimizer-frontend
+    environment:
+      NEXT_PUBLIC_API_URL: http://backend:3001
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    networks:
+      - routing-network
+    restart: unless-stopped
 
 volumes:
   postgres_data:
+
+networks:
+  routing-network:
+    driver: bridge
