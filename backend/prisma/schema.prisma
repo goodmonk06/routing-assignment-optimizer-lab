@@ -1,0 +1,69 @@
+// Prisma schema for routing optimizer
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Location represents a physical point (depot, customer site, etc.)
+model Location {
+  id       Int      @id @default(autoincrement())
+  name     String
+  lat      Float
+  lon      Float
+  metaJson Json?    @default("{}")
+  tasks    Task[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([lat, lon])
+}
+
+// Vehicle represents a delivery/service vehicle with capacity
+model Vehicle {
+  id       Int      @id @default(autoincrement())
+  name     String
+  capacity Float
+  metaJson Json?    @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Task represents a delivery or service job at a location
+model Task {
+  id             Int      @id @default(autoincrement())
+  locationId     Int
+  location       Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  demand         Float
+  timeWindowJson Json?    @default("{}")  // {start: "09:00", end: "17:00"}
+  metaJson       Json?    @default("{}")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([locationId])
+}
+
+// RoutePlan stores the input parameters for a routing problem
+model RoutePlan {
+  id         Int             @id @default(autoincrement())
+  name       String
+  paramsJson Json            // {vehicleIds: [], taskIds: [], depotLocationId: number}
+  createdAt  DateTime        @default(now())
+  solutions  RouteSolution[]
+}
+
+// RouteSolution stores the solver output for a plan
+model RouteSolution {
+  id          Int       @id @default(autoincrement())
+  planId      Int
+  plan        RoutePlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  solutionJson Json     // {routes: [{vehicleId, stops: [{taskId, arrivalTime}]}]}
+  metricsJson  Json?    @default("{}")  // {totalDistance, totalTime, vehiclesUsed}
+  createdAt    DateTime @default(now())
+
+  @@index([planId])
+}

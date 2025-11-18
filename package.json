@@ -1,0 +1,24 @@
+{
+  "name": "routing-assignment-optimizer-lab",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Vehicle Routing Problem (VRP) optimizer lab with visualization",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev -w backend\" \"npm run dev -w frontend\"",
+    "build": "npm run build -w backend && npm run build -w frontend",
+    "start": "concurrently \"npm run start -w backend\" \"npm run start -w frontend\"",
+    "db:setup": "npm run db:setup -w backend",
+    "db:seed": "npm run db:seed -w backend",
+    "db:reset": "npm run db:reset -w backend"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
